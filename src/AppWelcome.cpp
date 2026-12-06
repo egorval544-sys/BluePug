@@ -297,7 +297,7 @@ bool App::LanguagePicker(const char* id, float width, float height, std::string&
     if (changed && m_langSearch[0] && !results.empty())
     {
         picked = i18n.Languages()[(size_t)results[0]].code;   // best match, so Enter takes it
-        m_langScrollToPick = true;
+        m_langScrollToPick = 3;
     }
 
     // Arrow keys move the highlight, Enter confirms.
@@ -315,7 +315,7 @@ bool App::LanguagePicker(const char* id, float width, float height, std::string&
         if (next != cur)
         {
             picked = i18n.Languages()[(size_t)results[(size_t)next]].code;
-            m_langScrollToPick = true;
+            m_langScrollToPick = 3;
             sound::Play(sound::Sfx::Tab, 0.6f);
         }
         if (!picked.empty() && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter)))
@@ -360,10 +360,10 @@ bool App::LanguagePicker(const char* id, float width, float height, std::string&
             picked = l.code;
             sound::Play(sound::Sfx::Tab);
         }
-        if (sel && m_langScrollToPick)
+        if (sel && m_langScrollToPick > 0)
         {
             ImGui::SetScrollHereY(0.5f);
-            m_langScrollToPick = false;
+            m_langScrollToPick--;
         }
         if (hovered)
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
@@ -413,7 +413,11 @@ bool App::LanguagePicker(const char* id, float width, float height, std::string&
             DrawTextCentered(dl, fonts::Bold, 20.0f, ImVec2(mx.x - S(24), pos.y + rowH * 0.5f), Col(p.accent), ICON_CHECK);
         ImGui::PopID();
     }
-    m_langScrollToPick = false;
+    bool pickListed = false;
+    for (int r : results)
+        pickListed = pickListed || i18n.Languages()[(size_t)r].code == picked;
+    if (!pickListed)
+        m_langScrollToPick = 0;   // nothing to scroll to
     ImGui::EndChild();
     ImGui::PopStyleVar(2);
     ImGui::PopID();

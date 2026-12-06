@@ -721,7 +721,7 @@ void App::GoTo(Screen s)
     {
         fonts::RequestCjk();   // the list shows 日本語, 中文, 한국어
         m_langFocus = true;
-        m_langScrollToPick = true;
+        m_langScrollToPick = 3;
     }
     if (s == Screen::Hello)
     {
@@ -833,7 +833,7 @@ void App::OpenDialog(Dialog d, const std::string& deviceId, bool quiet)
         m_langPick = m_langBefore;
         m_langSearch[0] = 0;
         m_langFocus = true;
-        m_langScrollToPick = true;
+        m_langScrollToPick = 3;
     }
     if (!quiet)
         sound::Play(Sfx::Open);
@@ -1022,7 +1022,7 @@ void App::RunScriptStep(const std::string& action, const std::string& arg)
     {
         std::snprintf(m_langSearch, sizeof(m_langSearch), "%s", arg.c_str());
         m_langSearchSet = true;
-        m_langScrollToPick = true;
+        m_langScrollToPick = 3;
     }
     else if (action == "confirm" && m_screen == Screen::Language)
         FinishFirstRun();

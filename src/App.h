@@ -232,7 +232,7 @@ private:
     char        m_langSearch[64] = {};
     std::string m_langPick;
     bool        m_langFocus = true;
-    bool        m_langScrollToPick = true;
+    int         m_langScrollToPick = 3;      // frames left to keep the pick centred (layout settles over a few frames)
     bool        m_langSearchSet = false;   // search text set by a script step
     std::vector<Heart> m_hearts;
 
