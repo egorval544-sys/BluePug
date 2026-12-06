@@ -340,7 +340,7 @@ ErrorInfo ExplainError(const std::string& name, const std::string& message)
     static const Rule kRules[] = {
         { "canceled|cancelled|pairingcanceled", "err.cancelled", "hint.cancelled", false, false, true },
         { "remotedevicehasassociation", "err.has_association", "hint.has_association", false, false, false },
-        { "page-timeout|page timeout|host is down|connectionattemptfailed|abort-by-local|no route to host|connection timed out|le-connection-abort",
+        { "page-timeout|page timeout|host is down|connectionattemptfailed|abort-by-local|no route to host|connection timed out|le-connection-abort|notreadytopair",
           "err.unreachable", "hint.unreachable", false, true, false },
         { "rejected|rejectedbyhandler", "err.rejected", "hint.rejected", false, false, false },
         { "authenticationtimeout|authentication timeout", "err.auth_timeout", "hint.auth_timeout", false, false, false },

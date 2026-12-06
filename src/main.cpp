@@ -40,6 +40,7 @@ struct Options
     std::string screenshot;          // --screenshot FILE (after --shot-delay seconds)
     double      shotDelay = 2.5;
     std::string script;              // --script "1 scan; 3 pair Keys; 8 shot a.png; 9 quit"
+    std::string exportIcons;         // --export-icons DIR (for tools/make_icons.py)
     bool        help = false, version = false;
 };
 
@@ -131,6 +132,7 @@ bool ParseArgs(int argc, char** argv, Options& o)
         else if (a == "--screenshot" && next(v)) o.screenshot = v;
         else if (a == "--shot-delay" && next(v)) o.shotDelay = std::atof(v.c_str());
         else if (a == "--script" && next(v)) o.script = v;
+        else if (a == "--export-icons" && next(v)) o.exportIcons = v;
         else if (a == "--size" && next(v))
         {
             int w = 0, h = 0;
@@ -180,8 +182,40 @@ bool SavePng(const std::string& path, int w, int h)
     return stbi_write_png(path.c_str(), w, h, 4, px.data(), w * 4) != 0;
 }
 
-// The window icon is a pug too: drawn with the UI renderer on a Bluetooth
-// blue disc (Windows also gets the .ico from the resource file).
+// The app icon is a pug too: drawn with the UI renderer on a Bluetooth blue
+// disc. Used for the window icon, and by --export-icons for the .ico / .icns.
+bool RenderPugIcon(int size, std::vector<unsigned char>& rgba)
+{
+    ImDrawList dl(ImGui::GetDrawListSharedData());
+    dl._ResetForNewFrame();
+    dl._SetPixelDensity(1.0f);   // without it curves get no points and nothing is anti-aliased
+    dl.PushClipRect(ImVec2(0, 0), ImVec2((float)size, (float)size));
+    dl.PushTexture(ImGui::GetIO().Fonts->TexRef);
+    float s = (float)size;
+    ImVec2 c(s * 0.5f, s * 0.5f);
+    dl.AddCircleFilled(c, s * 0.48f, IM_COL32(26, 122, 255, 255), 96);
+    dl.AddCircleFilled(ImVec2(c.x - s * 0.12f, c.y - s * 0.16f), s * 0.20f, IM_COL32(255, 255, 255, 40), 64);
+    ui::PugParams p;
+    p.colors = ui::PugColorsFor(ui::PugTheme::Fawn);
+    p.mood = ui::PugMood::Happy;
+    p.tongue = 0.8f;
+    p.shadow = false;
+    ui::DrawPug(&dl, ImVec2(c.x, c.y + s * 0.03f), s * 0.80f, p);
+    rgba.assign((size_t)size * (size_t)size * 4, 0);
+    if (!glass::RenderDrawListToRGBA(&dl, size, size, rgba.data()))
+        return false;
+    // The GL blending leaves premultiplied colours; icons want straight alpha.
+    for (size_t i = 0; i < rgba.size(); i += 4)
+    {
+        unsigned a = rgba[i + 3];
+        if (a == 0 || a == 255)
+            continue;
+        for (int k = 0; k < 3; k++)
+            rgba[i + k] = (unsigned char)std::min(255u, (rgba[i + k] * 255u + a / 2) / a);
+    }
+    return true;
+}
+
 void SetPugIcon(GLFWwindow* window)
 {
 #if defined(__APPLE__)
@@ -192,22 +226,8 @@ void SetPugIcon(GLFWwindow* window)
     std::vector<GLFWimage> images;
     for (int size : sizes)
     {
-        ImDrawList dl(ImGui::GetDrawListSharedData());
-        dl._ResetForNewFrame();
-        dl.PushClipRect(ImVec2(0, 0), ImVec2((float)size, (float)size));
-        dl.PushTexture(ImGui::GetIO().Fonts->TexRef);
-        float s = (float)size;
-        ImVec2 c(s * 0.5f, s * 0.5f);
-        dl.AddCircleFilled(c, s * 0.48f, IM_COL32(26, 122, 255, 255), 64);
-        dl.AddCircleFilled(ImVec2(c.x - s * 0.12f, c.y - s * 0.16f), s * 0.20f, IM_COL32(255, 255, 255, 40), 32);
-        ui::PugParams p;
-        p.colors = ui::PugColorsFor(ui::PugTheme::Fawn);
-        p.mood = ui::PugMood::Happy;
-        p.tongue = 0.8f;
-        p.shadow = false;
-        ui::DrawPug(&dl, ImVec2(c.x, c.y + s * 0.03f), s * 0.80f, p);
-        std::vector<unsigned char> buf((size_t)size * (size_t)size * 4);
-        if (!glass::RenderDrawListToRGBA(&dl, size, size, buf.data()))
+        std::vector<unsigned char> buf;
+        if (!RenderPugIcon(size, buf))
             return;
         pixels.push_back(std::move(buf));
     }
@@ -221,6 +241,24 @@ void SetPugIcon(GLFWwindow* window)
     }
     glfwSetWindowIcon(window, (int)images.size(), images.data());
 #endif
+}
+
+// --export-icons DIR: icon_16.png ... icon_1024.png for tools/make_icons.py.
+bool ExportIcons(const std::string& dir)
+{
+    const int sizes[] = { 16, 20, 24, 32, 40, 48, 64, 128, 256, 512, 1024 };
+    for (int size : sizes)
+    {
+        std::vector<unsigned char> buf;
+        std::string path = dir + "/icon_" + std::to_string(size) + ".png";
+        if (!RenderPugIcon(size, buf) || !stbi_write_png(path.c_str(), size, size, 4, buf.data(), size * 4))
+        {
+            std::fprintf(stderr, "[BluePug] could not write %s\n", path.c_str());
+            return false;
+        }
+        std::printf("[BluePug] icon saved: %s\n", path.c_str());
+    }
+    return true;
 }
 
 struct Loop
@@ -237,6 +275,8 @@ struct Loop
     size_t      scriptPos = 0;
     double      scriptStart = 0.0;
     std::string pendingShot;
+    std::string exportIcons;
+    int         exitCode = 0;
     bool        quitAfterFrame = false;
 
     void Frame()
@@ -299,6 +339,12 @@ struct Loop
         {
             iconSet = true;
             SetPugIcon(window);
+            if (!exportIcons.empty())
+            {
+                if (!ExportIcons(exportIcons))
+                    exitCode = 1;
+                quitAfterFrame = true;
+            }
         }
     }
 };
@@ -396,6 +442,7 @@ int main(int argc, char** argv)
     if (!app.Init(window, opts.app))
         return 1;
     loop.script = ParseScript(opts.script);
+    loop.exportIcons = opts.exportIcons;
     loop.scriptStart = loop.lastTime = glfwGetTime();
     glfwSetWindowUserPointer(window, &loop);
     glfwSetWindowRefreshCallback(window, OnRefresh);
@@ -438,5 +485,5 @@ int main(int argc, char** argv)
     ImGui::DestroyContext();
     glfwDestroyWindow(window);
     glfwTerminate();
-    return 0;
+    return loop.exitCode;
 }

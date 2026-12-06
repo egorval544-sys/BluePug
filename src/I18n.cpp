@@ -1,6 +1,7 @@
 #include "I18n.h"
 
 #include "Embedded.h"
+#include "Platform.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -260,7 +261,7 @@ void I18n::LoadEmbedded()
 void I18n::LoadDirectory(const std::string& dir)
 {
     std::error_code ec;
-    fs::path p = fs::u8path(dir);
+    fs::path p = platform::PathFromUtf8(dir);
     if (!fs::is_directory(p, ec))
         return;
     for (const auto& entry : fs::directory_iterator(p, ec))
@@ -271,7 +272,7 @@ void I18n::LoadDirectory(const std::string& dir)
         std::stringstream ss;
         ss << f.rdbuf();
         std::string data = ss.str();
-        Parse(data.data(), data.size(), entry.path().u8string());
+        Parse(data.data(), data.size(), platform::PathToUtf8(entry.path()));
     }
     Sort();
 }

@@ -58,7 +58,7 @@ static std::string EnsureDir(const fs::path& p)
 {
     std::error_code ec;
     fs::create_directories(p, ec);
-    return p.u8string();
+    return PathToUtf8(p);
 }
 
 std::string ConfigDir()
@@ -86,7 +86,7 @@ std::string ExecutableDir()
     DWORD n = GetModuleFileNameW(nullptr, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
     if (n == 0)
         return std::string();
-    return fs::path(buf).parent_path().u8string();
+    return PathToUtf8(fs::path(buf).parent_path());
 #elif defined(__APPLE__)
     char buf[4096];
     uint32_t size = sizeof(buf);
@@ -94,11 +94,11 @@ std::string ExecutableDir()
         return std::string();
     std::error_code ec;
     fs::path p = fs::canonical(buf, ec);
-    return (ec ? fs::path(buf) : p).parent_path().u8string();
+    return PathToUtf8((ec ? fs::path(buf) : p).parent_path());
 #else
     std::error_code ec;
     fs::path p = fs::read_symlink("/proc/self/exe", ec);
-    return ec ? std::string() : p.parent_path().u8string();
+    return ec ? std::string() : PathToUtf8(p.parent_path());
 #endif
 }
 

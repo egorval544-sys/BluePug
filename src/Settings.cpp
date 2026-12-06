@@ -1,5 +1,7 @@
 #include "Settings.h"
 
+#include "Platform.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -26,7 +28,7 @@ bool ToBool(const std::string& v) { return v == "1" || v == "true" || v == "yes"
 bool Settings::Load(const std::string& file)
 {
     path = file;
-    std::ifstream in(fs::u8path(file), std::ios::binary);
+    std::ifstream in(platform::PathFromUtf8(file), std::ios::binary);
     if (!in)
         return false;
     std::string line;
@@ -66,7 +68,7 @@ bool Settings::Save() const
     if (path.empty())
         return false;
     std::error_code ec;
-    fs::path p = fs::u8path(path);
+    fs::path p = platform::PathFromUtf8(path);
     fs::create_directories(p.parent_path(), ec);
     std::ostringstream out;
     out << "# BluePug settings\n";

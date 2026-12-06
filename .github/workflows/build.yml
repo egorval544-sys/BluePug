@@ -1,0 +1,131 @@
+name: Build
+
+on:
+  push:
+    paths-ignore: ["**.md", "LICENSE"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libglfw3-dev libsystemd-dev libgl-dev \
+            xvfb xauth libgl1-mesa-dri libglx-mesa0
+
+      - name: Check language files
+        run: python3 tools/check_lang.py
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: .github/scripts/build.sh cmake --build build
+
+      - name: Smoke test (screenshots in demo mode)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p shots
+          run() { xvfb-run -a -s "-screen 0 1280x800x24" ./build/bluepug --demo --mute --size 1100x720 --scale 1 "$@"; }
+          run --config "$RUNNER_TEMP/first" --reset --lang en --screenshot shots/hello.png --shot-delay 2
+          run --config "$RUNNER_TEMP/main" --lang en --screen devices \
+              --script "0.5 scan; 4 shot shots/devices.png; 4.5 quit"
+          run --config "$RUNNER_TEMP/main" --lang ru --screen doctor --screenshot shots/doctor-ru.png --shot-delay 2
+          ls -l shots
+          for f in shots/*.png; do
+            [ "$(stat -c %s "$f")" -gt 20000 ] || { echo "::error::$f looks empty"; exit 1; }
+          done
+
+      - name: Package
+        run: tar -czf bluepug-linux-x86_64.tar.gz -C build bluepug lang
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bluepug-linux-x86_64
+          path: bluepug-linux-x86_64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-linux
+          path: shots/
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build -A x64
+
+      - name: Check that the WinRT backend is built
+        shell: bash
+        run: |
+          if ! grep -q '^BLUEPUG_HAVE_CPPWINRT:INTERNAL=1' build/CMakeCache.txt; then
+            echo "::error::C++/WinRT headers were not found: the WinRT Bluetooth backend would be left out."
+            exit 1
+          fi
+
+      - name: Build
+        shell: bash
+        run: .github/scripts/build.sh cmake --build build --config Release --parallel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bluepug-windows-x64
+          path: |
+            build/Release/bluepug.exe
+            build/Release/lang/
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log-windows
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+
+      - name: Build
+        run: .github/scripts/build.sh cmake --build build --parallel
+
+      - name: Package
+        run: |
+          codesign --force --deep --sign - build/BluePug.app
+          ditto -c -k --keepParent build/BluePug.app BluePug-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bluepug-macos-universal
+          path: BluePug-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log-macos
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore

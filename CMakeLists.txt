@@ -1,8 +1,18 @@
 cmake_minimum_required(VERSION 3.16)
 
+# macOS: std::filesystem needs 10.15 or newer (must be set before project()).
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version BluePug runs on")
+
 project(BluePug VERSION 1.0.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_CXX_STANDARD)
+  if(MSVC)
+    # C++/WinRT (the Windows Bluetooth backend) needs C++20 coroutines.
+    set(CMAKE_CXX_STANDARD 20)
+  else()
+    set(CMAKE_CXX_STANDARD 17)
+  endif()
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -132,7 +142,24 @@ set(BLUEPUG_SOURCES
 )
 
 if(WIN32)
-  list(APPEND BLUEPUG_SOURCES assets/windows/bluepug.rc)
+  # Icon (window, taskbar, Explorer), version information and the manifest.
+  set(BLUEPUG_WIN_ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets/windows)
+  set(BLUEPUG_VERSION_COMMAS "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
+  if(MSVC)
+    # The MSVC linker merges .manifest sources into its own manifest.
+    set(BLUEPUG_RC_MANIFEST "")
+    list(APPEND BLUEPUG_SOURCES assets/windows/bluepug.manifest)
+  else()
+    set(BLUEPUG_RC_MANIFEST "1 24 \"${BLUEPUG_WIN_ASSETS}/bluepug.manifest\"")
+  endif()
+  configure_file(assets/windows/bluepug.rc.in ${CMAKE_CURRENT_BINARY_DIR}/generated/bluepug.rc @ONLY)
+  list(APPEND BLUEPUG_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/generated/bluepug.rc)
+endif()
+
+if(APPLE)
+  set(BLUEPUG_ICNS ${CMAKE_CURRENT_SOURCE_DIR}/assets/macos/bluepug.icns)
+  set_source_files_properties(${BLUEPUG_ICNS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  list(APPEND BLUEPUG_SOURCES ${BLUEPUG_ICNS})
 endif()
 
 add_executable(bluepug WIN32 MACOSX_BUNDLE ${BLUEPUG_SOURCES})
@@ -190,7 +217,7 @@ if(WIN32 AND BLUEPUG_WINRT)
   include(CheckIncludeFileCXX)
   set(CMAKE_REQUIRED_FLAGS "")
   if(MSVC)
-    set(CMAKE_REQUIRED_FLAGS "/std:c++17 /EHsc")
+    set(CMAKE_REQUIRED_FLAGS "/std:c++20 /EHsc")
   endif()
   check_include_file_cxx("winrt/Windows.Devices.Enumeration.h" BLUEPUG_HAVE_CPPWINRT)
   if(BLUEPUG_HAVE_CPPWINRT)
@@ -206,15 +233,24 @@ endif()
 
 if(APPLE)
   set_target_properties(bluepug PROPERTIES
+    OUTPUT_NAME "BluePug"
     MACOSX_BUNDLE_BUNDLE_NAME "BluePug"
     MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.bluepug"
+    MACOSX_BUNDLE_ICON_FILE "bluepug.icns"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/assets/macos/Info.plist.in)
   target_link_libraries(bluepug PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
 endif()
 
 # Copy the language folder next to the executable so people can drop in new
 # translations without rebuilding (embedded languages are always available).
+if(APPLE)
+  set(BLUEPUG_LANG_OUT $<TARGET_BUNDLE_CONTENT_DIR:bluepug>/Resources/lang)
+else()
+  set(BLUEPUG_LANG_OUT $<TARGET_FILE_DIR:bluepug>/lang)
+endif()
 add_custom_command(TARGET bluepug POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:bluepug>/lang
-  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/lang $<TARGET_FILE_DIR:bluepug>/lang
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${BLUEPUG_LANG_OUT}
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/lang ${BLUEPUG_LANG_OUT}
   VERBATIM)

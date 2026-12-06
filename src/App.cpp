@@ -69,7 +69,11 @@ bool App::Init(GLFWwindow* window, const AppOptions& opts)
 
     I18n& i18n = I18n::Get();
     i18n.LoadEmbedded();
+#if defined(__APPLE__)
+    i18n.LoadDirectory(platform::ExecutableDir() + "/../Resources/lang");   // inside BluePug.app
+#else
     i18n.LoadDirectory(platform::ExecutableDir() + "/lang");
+#endif
     i18n.LoadDirectory(configDir + "/lang");
 
     // The language to use, or to start the first-run picker on: --lang, the
