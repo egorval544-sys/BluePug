@@ -111,7 +111,7 @@ void Keycaps(const std::string& digits, int typed, bool enterKey, float width)
         glass::Material m = done ? AccentMaterial(p.accent) : ControlMaterial();
         m.rim = S(12);
         m.shadow = done ? 0.08f : (p.dark ? 0.35f : 0.18f);
-        m.shadowSize = S(done ? 4 : 10);
+        m.shadowSize = S(done ? 4.0f : 10.0f);
         glass::Panel(dl, mn, mx, S(12), m);
         if (!done)   // key skirt
             dl->AddRectFilled(ImVec2(mn.x + S(4), mx.y - S(5)), ImVec2(mx.x - S(4), mx.y - S(2)), Col(p.text, 0.06f), S(3));

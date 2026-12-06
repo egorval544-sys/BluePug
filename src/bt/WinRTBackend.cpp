@@ -62,7 +62,8 @@
 #include <vector>
 
 #if defined(_MSC_VER)
-#pragma comment(lib, "windowsapp")
+#pragma comment(lib, "runtimeobject")
+#pragma comment(lib, "oleaut32")
 #pragma comment(lib, "bthprops")
 #pragma comment(lib, "advapi32")
 #pragma comment(lib, "ole32")

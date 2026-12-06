@@ -749,7 +749,7 @@ bool Segmented(const char* id, const char* const* labels, const char* const* ico
 ImVec2 BadgeSize(const char* text, bool small)
 {
     ImVec2 ts = TextSize(fonts::Bold, small ? 12.5f : fonts::kSmall, text);
-    return ImVec2(ts.x + S(small ? 16 : 20), S(small ? 22 : 26));
+    return ImVec2(ts.x + S(small ? 16.0f : 20.0f), S(small ? 22.0f : 26.0f));
 }
 
 void DrawBadge(ImDrawList* dl, ImVec2 pos, const char* text, const ImVec4& color, bool filled, bool small)

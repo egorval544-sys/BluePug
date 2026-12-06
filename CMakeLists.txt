@@ -5,6 +5,18 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS version BlueP
 
 project(BluePug VERSION 1.0.0 LANGUAGES C CXX)
 
+# Downloaded files get the time of extraction (rebuilds work when URLs change).
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
+# Windows: link the C/C++ runtime statically, so bluepug.exe runs on a clean
+# Windows without the Visual C++ Redistributable.
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  set(USE_MSVC_RUNTIME_LIBRARY_DLL OFF CACHE BOOL "" FORCE)   # GLFW
+endif()
+
 if(NOT CMAKE_CXX_STANDARD)
   if(MSVC)
     # C++/WinRT (the Windows Bluetooth backend) needs C++20 coroutines.
@@ -224,7 +236,9 @@ if(WIN32 AND BLUEPUG_WINRT)
     message(STATUS "BluePug: WinRT Bluetooth backend enabled")
     target_sources(bluepug PRIVATE src/bt/WinRTBackend.cpp)
     target_compile_definitions(bluepug PRIVATE BLUEPUG_HAS_WINRT=1)
-    target_link_libraries(bluepug PRIVATE windowsapp bthprops)
+    # runtimeobject (not the windowsapp umbrella) keeps the usual Win32
+    # functions imported from kernel32.dll and friends.
+    target_link_libraries(bluepug PRIVATE runtimeobject ole32 oleaut32 bthprops)
   else()
     message(WARNING "BluePug: C++/WinRT headers not found - only the demo Bluetooth backend will be built.\n"
                     "Build with Visual Studio 2022 (Desktop development with C++, Windows 10/11 SDK) for real Bluetooth.")
