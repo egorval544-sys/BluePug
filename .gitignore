@@ -1,0 +1,20 @@
+# Build output
+build/
+build-*/
+out/
+cmake-build-*/
+
+# Editors and OS clutter
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings (the shared skills in .claude/skills are kept)
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
