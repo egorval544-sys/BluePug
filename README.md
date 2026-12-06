@@ -46,7 +46,7 @@ BluePug a simple Bluetooth app it uses imgui and liquid glass and there's a litt
 Готовые сборки лежат на вкладке **Actions**: последний успешный запуск **Build**, раздел **Artifacts** (скачивание доступно после входа в GitHub).
 
 - **Windows:** `bluepug-windows-x64` → `bluepug.exe`. Ничего устанавливать не нужно. SmartScreen может предупредить о неизвестном издателе: «Подробнее» → «Выполнить в любом случае».
-- **Linux:** `bluepug-linux-x86_64` → распаковать и запустить `./bluepug`.
+- **Linux:** `bluepug-linux-x86_64` → распаковать и запустить `./bluepug` (Ubuntu 22.04+, Debian 12+, Fedora 36+ или похожие).
 - **macOS:** `bluepug-macos-universal` → `BluePug.app`. Первый запуск через правый клик → «Открыть» (приложение не подписано сертификатом Apple).
 
 ## Сборка
@@ -156,7 +156,7 @@ third_party/   Dear ImGui, glad, stb, miniaudio
 Builds are on the **Actions** tab: open the latest successful **Build** run and go to **Artifacts** (you need to be signed in to GitHub to download them).
 
 - **Windows:** `bluepug-windows-x64` → `bluepug.exe`. Nothing to install. If SmartScreen warns about an unknown publisher, choose "More info" → "Run anyway".
-- **Linux:** `bluepug-linux-x86_64` → unpack and run `./bluepug`.
+- **Linux:** `bluepug-linux-x86_64` → unpack and run `./bluepug` (Ubuntu 22.04+, Debian 12+, Fedora 36+ or similar).
 - **macOS:** `bluepug-macos-universal` → `BluePug.app`. Open it the first time with right-click → "Open" (it isn't signed with an Apple certificate).
 
 ### Building

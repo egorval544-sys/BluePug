@@ -16,21 +16,27 @@ concurrency:
 jobs:
   linux:
     name: Linux
-    runs-on: ubuntu-24.04
+    # The oldest supported runner: its glibc (2.35) lets the binary run on
+    # Ubuntu 22.04+, Debian 12+, Fedora 36+ and friends.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
       - name: Install packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libglfw3-dev libsystemd-dev libgl-dev \
+          sudo apt-get install -y ninja-build pkg-config libsystemd-dev libgl-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols \
             xvfb xauth libgl1-mesa-dri libglx-mesa0
 
       - name: Check language files
         run: python3 tools/check_lang.py
 
+      # GLFW is built in statically: it loads X11 / Wayland / OpenGL at run
+      # time, so the binary runs without libglfw installed.
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBLUEPUG_FETCH_GLFW=ON
 
       - name: Build
         run: .github/scripts/build.sh cmake --build build
